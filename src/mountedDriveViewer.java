@@ -1,0 +1,207 @@
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.filechooser.FileSystemView;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+public class mountedDriveViewer extends BorderPane {
+
+    private final VBox driveCards = new VBox(15);
+    private final Button refreshButton = new Button("Refresh");
+    private final Label status = new Label();
+
+    public mountedDriveViewer() {
+        setPadding(new Insets(20));
+
+        Label title = new Label("Mounted Drives");
+        title.setStyle(
+            "-fx-font-size: 24px;" +
+            "-fx-font-weight: bold;"
+        );
+
+        HBox header = new HBox(20, title, refreshButton);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        driveCards.setPadding(new Insets(15));
+
+        ScrollPane scroll = new ScrollPane(driveCards);
+        scroll.setFitToWidth(true);
+
+        setTop(header);
+        setCenter(scroll);
+        setBottom(status);
+
+        BorderPane.setMargin(scroll, new Insets(15, 0, 15, 0));
+
+        refreshButton.setOnAction(event -> refresh());
+    }
+
+    public void refresh() {
+        // Prevent overlapping refreshes
+        if (refreshButton.isDisabled()) {
+            return;
+        }
+
+        refreshButton.setDisable(true);
+        status.setText("Reading drives...");
+
+        // Read drive information away from the UI thread
+        Task<List<DriveInfo>> task = new Task<List<DriveInfo>>() {
+            @Override
+            protected List<DriveInfo> call() throws IOException {
+                File[] roots = File.listRoots();
+
+                if (roots == null) {
+                    throw new IOException("Could not list system drives.");
+                }
+
+                List<DriveInfo> results = new ArrayList<>();
+                FileSystemView fileSystem =
+                    FileSystemView.getFileSystemView();
+
+                for (File root : roots) {
+                    String name = fileSystem.getSystemDisplayName(root);
+
+                    results.add(new DriveInfo(
+                        root,
+                        name,
+                        root.getTotalSpace(),
+                        root.getFreeSpace()
+                    ));
+                }
+
+                return results;
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            driveCards.getChildren().clear();
+
+            for (DriveInfo drive : task.getValue()) {
+                driveCards.getChildren().add(createCard(drive));
+            }
+
+            status.setText(
+                task.getValue().isEmpty() ? "No drives found." : ""
+            );
+            refreshButton.setDisable(false);
+        });
+
+        task.setOnFailed(event -> {
+            status.setText(
+                "Could not refresh drives: " +
+                task.getException().getMessage()
+            );
+            refreshButton.setDisable(false);
+        });
+
+        Thread worker = new Thread(task, "drive-information");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private HBox createCard(DriveInfo drive) {
+        String path = drive.root.getAbsolutePath();
+
+        String name = drive.name;
+        if (name == null || name.isBlank()) {
+            name = "Unnamed drive";
+        }
+
+        Label heading = new Label(path + " — " + name);
+        heading.setStyle(
+            "-fx-font-size: 18px;" +
+            "-fx-font-weight: bold;"
+        );
+
+        Label usage = new Label();
+        ProgressBar storageBar = new ProgressBar(0);
+        storageBar.setMaxWidth(Double.MAX_VALUE);
+
+        if (drive.total > 0) {
+            long used = Math.max(
+                0, Math.min(drive.total, drive.total - drive.free)
+            );
+
+            storageBar.setProgress((double) used / drive.total);
+
+            usage.setText(String.format(
+                "%.1f GB used / %.1f GB total",
+                toGiB(used),
+                toGiB(drive.total)
+            ));
+        } else {
+            usage.setText("Storage information unavailable.");
+            storageBar.setVisible(false);
+            storageBar.setManaged(false);
+        }
+
+        VBox information = new VBox(8, heading, usage, storageBar);
+        HBox.setHgrow(information, Priority.ALWAYS);
+
+        HBox card = new HBox(20, information);
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPadding(new Insets(20));
+        card.setStyle(
+            "-fx-background-color: #f4f4f4;" +
+            "-fx-border-color: #cccccc;" +
+            "-fx-border-radius: 8px;" +
+            "-fx-background-radius: 8px;"
+        );
+
+        String systemDrive = System.getenv("SystemDrive");
+
+        // Protect C: and the actual Windows system drive
+        boolean protectedDrive =
+            path.equalsIgnoreCase("C:" + File.separator) ||
+            (systemDrive != null &&
+             path.equalsIgnoreCase(systemDrive + File.separator));
+
+        if (protectedDrive) {
+            card.getChildren().add(new Label("System drive"));
+        } else {
+            Button unmountButton = new Button("Unmount");
+
+            // Enable only after implementing the appropriate
+            // safe unmount operation for this drive.
+            unmountButton.setDisable(true);
+            unmountButton.setTooltip(new Tooltip(
+                "Safe unmounting has not been configured."
+            ));
+
+            card.getChildren().add(unmountButton);
+        }
+
+        return card;
+    }
+
+    private static double toGiB(long bytes) {
+        return bytes / (1024.0 * 1024 * 1024);
+    }
+
+    private static class DriveInfo {
+        final File root;
+        final String name;
+        final long total;
+        final long free;
+
+        DriveInfo(File root, String name, long total, long free) {
+            this.root = root;
+            this.name = name;
+            this.total = total;
+            this.free = free;
+        }
+    }
+}
