@@ -1,4 +1,4 @@
-//importing javafx tools
+//importing tools & utils used
 import javafx.application.Application;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -22,6 +22,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.IOException;
 import javafx.scene.control.PasswordField;
+import java.util.TreeSet;
+import java.util.Locale;
 
 
 public class App extends Application{
@@ -39,7 +41,7 @@ public class App extends Application{
         welcomeLabel.setStyle(
             "-fx-font-size: 24px;" +
             "-fx-font-weight: bold;" +
-            "-fx-text-fill: #000000;"
+            "-fx-text-fill: #d31e1e;"
         );
 
         Button startButton = new Button("Enter");
@@ -72,7 +74,7 @@ public class App extends Application{
 
         BorderPane.setAlignment(homeTitle, Pos.TOP_LEFT);
 
-        //Tutorial Screen
+        //tutorial Screen
         Label tutorialTitle = new Label("Tutorial");
         tutorialTitle.setStyle(
             "-fx-font-size: 24px;" +
@@ -122,7 +124,7 @@ public class App extends Application{
         mountGrid.setVgap(5);
         mountGrid.setHgap(5);
 
-        ObservableList<String> driveLetters = FXCollections.observableArrayList("A" ,"B", "Evil Test Option");
+        ObservableList<String> driveLetters = FXCollections.observableArrayList();
 
         final ComboBox<String> driveLetter = new ComboBox<>(driveLetters);
         final TextField driveName = new TextField();
@@ -135,6 +137,12 @@ public class App extends Application{
 
         Button saveButton = new Button("Save Configuration");
         Label saveStatus = new Label();
+
+        //grouping fields that will dissapear on the google drive page as a single node
+        javafx.scene.Node[] s3Fields = { accessKeyField, secretKeyField, endpointField};
+        for (javafx.scene.Node field : s3Fields){
+            field.managedProperty().bind(field.visibleProperty());
+        }
         
         driveLetter.setPromptText("Drive Letter");
         driveName.setPromptText("Drive Name");
@@ -144,7 +152,6 @@ public class App extends Application{
 
         driveName.setPrefColumnCount(10);
         
-        driveLetter.getValue();
         driveName.getText();
 
         GridPane.setConstraints(driveLetter, 0, 0);
@@ -170,13 +177,19 @@ public class App extends Application{
             String accessKey = accessKeyField.getText().trim();
             String secretKey = secretKeyField.getText();
             String endpoint = endpointField.getText().trim();
+            String selectedLetter = driveLetter.getValue();
+
+            if (selectedLetter == null) {
+                saveStatus.setText("Please select an available drive letter.");
+                return;
+            }
 
             if (mountName.isEmpty()) {
                 saveStatus.setText("Please enter a drive name.");
                 return;
             }
 
-            // Prevent the section name from breaking the configuration format
+            //preventing the mountName from breaking the configuration format
             if (mountName.contains("[") || mountName.contains("]") || mountName.contains("\n") || mountName.contains("\r")) {
                 saveStatus.setText("Drive name cannot contain brackets or line breaks.");
                 return;
@@ -188,7 +201,7 @@ public class App extends Application{
                 "provider = Other\n" +
                 "access_key_id = " + accessKey + "\n" +
                 "secret_access_key = " + secretKey + "\n" +
-                "endpoint = " + endpoint + "\n";
+                "endpoint = http://IP:" + endpoint + "\n";
 
             Path outputFile = Path.of("mount-config.txt");
 
@@ -206,8 +219,22 @@ public class App extends Application{
         
 
         //Button Navigation for Mounting Screen
-        testDriveButton.setOnAction(event -> root.setCenter(mountGrid));
-        googleDriveButton.setOnAction(event -> {googleLabel.setVisible(true); root.setCenter(mountGrid);});
+        testDriveButton.setOnAction(event -> {
+            for (javafx.scene.Node field : s3Fields){
+                field.setVisible(true);
+            }
+            googleLabel.setVisible(false);
+            saveStatus.setText("");
+            root.setCenter(mountGrid);
+        });
+        googleDriveButton.setOnAction(event -> {
+            for (javafx.scene.Node field :s3Fields){
+                field.setVisible(false);
+            }
+            googleLabel.setVisible(true); 
+            saveStatus.setText("");
+            root.setCenter(mountGrid);
+        });
 
         VBox mountingContent = new VBox(15, mountingDescription, driveOptions);
         mountingContent.setAlignment(Pos.CENTER);
@@ -220,13 +247,13 @@ public class App extends Application{
         BorderPane.setAlignment(mountingTitle, Pos.TOP_LEFT);
 
 
-        //Top menu Buttons
+        //top menu buttons
         Button homeButton = new Button("Home");
         Button tutorialButton = new Button("Tutorial");
         Button mountingButton = new Button("Mount a Drive");
         Button exitButton = new Button("Exit");
 
-        //Expands horizontally to push Exit to the right
+        //spacer that pushes the exit button all the way to the right
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
@@ -235,11 +262,11 @@ public class App extends Application{
         topMenu.setAlignment(Pos.CENTER_LEFT);
         topMenu.setStyle("-fx-background-color: #008db8dc;");
 
-        //Setting Shared button actions
+        //setting Shared button actions
         EventHandler<ActionEvent> openTutorial = event -> {root.setCenter(tutorialScreen);};
-        EventHandler<ActionEvent> openMounting = event -> {root.setCenter(mountingScreen); googleLabel.setVisible(false);};
+        EventHandler<ActionEvent> openMounting = event -> {root.setCenter(mountingScreen); googleLabel.setVisible(false); loadDriveLetters(driveLetter, saveStatus);};
 
-        //Other Navigation Actions
+        //other Navigation Actions
         homeButton.setOnAction(event -> root.setCenter(homeScreen));
         tutorialButton.setOnAction(openTutorial);
         hsTutorialButton.setOnAction(openTutorial);
@@ -247,19 +274,57 @@ public class App extends Application{
         hsMountButton.setOnAction(openMounting);
         exitButton.setOnAction(event -> primaryStage.close());
 
-        startButton.setOnAction(event -> {
-            root.setCenter(homeScreen);
-            root.setTop(topMenu);
-        });
+        startButton.setOnAction(event -> {root.setCenter(homeScreen); root.setTop(topMenu);});
 
-
-        //Show welcome screen without the menu on startup
+        //show welcome screen without the menu on startup
         root.setTop(null);
         root.setCenter(welcomeScreen);
 
         Scene scene = new Scene(root, 1500, 900);
         primaryStage.setScene(scene);
         primaryStage.show();
+    }
+
+    //method that reads from driveLetters.txt & provides the options within for the drive lettr dropdown
+    private void loadDriveLetters(ComboBox<String> dropdown, Label statusLabel) {
+
+        Path lettersFile = Path.of("driveLetters.txt");
+
+        //clearing dropdown menu
+        dropdown.getSelectionModel().clearSelection();
+        dropdown.setValue(null);
+        dropdown.getItems().clear();
+        dropdown.setDisable(true);
+        
+        try {
+            String contents = Files.readString(lettersFile);
+
+            //sorting & removing duplicates
+            TreeSet<String> letters = new TreeSet<>();
+
+            for (String entry : contents.toUpperCase(Locale.ROOT).split("[,\\s]+")) {
+                if (entry.matches("[A-Z]")) {
+                    letters.add(entry);
+                }
+            }
+
+            dropdown.getItems().setAll(letters);
+
+            if (letters.isEmpty()) {
+                statusLabel.setText("No drive letters available.");
+            } else {
+                dropdown.setDisable(false);
+                dropdown.getSelectionModel().selectLast();
+                statusLabel.setText("");
+            }
+
+        } 
+        
+        catch (IOException exception) {
+            statusLabel.setText(
+                "Could not read: " + lettersFile.toAbsolutePath()
+            );
+        }
     }
 
     public static void main(String[] args) {
