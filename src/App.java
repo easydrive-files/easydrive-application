@@ -80,7 +80,7 @@ public class App extends Application{
         root.setBottom(mountProgressFooter);
 
         //creating the Mounting Screen early so the Continue action can refer to this screen.
-        mountedDriveViewer mountedScreen = new mountedDriveViewer();
+        DriveManager.MountedDriveView mountedScreen = new DriveManager.MountedDriveView();
         continueButton.setOnAction(event -> {
             mountProgressFooter.setVisible(false);
             navigateTo(root, mountedScreen, screenHistory);
@@ -539,7 +539,7 @@ public class App extends Application{
             driveLetter.setDisable(true);
 
             try {
-                driveLetter.getItems().setAll(driveLetterTest.getAvailableDriveLetters());
+                driveLetter.getItems().setAll(DriveManager.getAvailableDriveLetters());
 
                 if (driveLetter.getItems().isEmpty()) {
                     saveStatus.setText("No drive letters available.");
