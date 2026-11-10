@@ -1,1 +1,14 @@
+# Builds/artifacts
 bin/
+*.class
+
+# Idea
+.idea/
+*.iml
+
+# vscode
+.vscode/
+
+# Configs
+*.conf
+savedConfigs/
