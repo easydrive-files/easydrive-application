@@ -1,3 +1,4 @@
+//====================[Imports]====================
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,6 +18,11 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import java.util.Objects;
+import java.util.Locale;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+//==================================================
 
 /** Drive discovery and the mounted-drive screen used by the application. */
 public final class DriveManager {
@@ -54,22 +60,19 @@ public final class DriveManager {
         return availableLetters;
     }
 
-    // Export available letters when this class is run separately.
-    public static void main(String[] args) throws IOException {
-        Files.writeString(
-            Path.of("driveLetters.txt"),
-            String.join("\n", getAvailableDriveLetters())
-        );
-    }
-
     /** Displays mounted drives and refreshes their storage information. */
     public static class MountedDriveView extends BorderPane {
 
         private final VBox driveCards = new VBox(15);
         private final Button refreshButton = new Button("Refresh");
         private final Label status = new Label();
+        private final CoreBackend coreBackend;
+        private final BooleanProperty unmountInProgress = new SimpleBooleanProperty(false);
+    
 
-        public MountedDriveView() {
+        public mountedDriveViewer(CoreBackend coreBackend) {
+            this.coreBackend = Objects.requireNonNull(coreBackend);
+
             setPadding(new Insets(20));
 
             Label title = new Label("Mounted Drives");
@@ -97,7 +100,7 @@ public final class DriveManager {
 
         public void refresh() {
             // Prevent overlapping refreshes
-            if (refreshButton.isDisabled()) {
+            if (refreshButton.isDisabled() || unmountInProgress.get()) {
                 return;
             }
 
@@ -221,12 +224,28 @@ public final class DriveManager {
             } else {
                 Button unmountButton = new Button("Unmount");
 
-                // Enable only after implementing the appropriate
-                // safe unmount operation for this drive.
-                unmountButton.setDisable(true);
+                String letter = drive.root.toPath().toString()
+                    .substring(0, 1)
+                    .toUpperCase(Locale.ROOT);
+
+                boolean managed = coreBackend.canUnmount(letter);
+
+                if (managed) {
+                    unmountButton.disableProperty().bind(
+                        unmountInProgress.or(refreshButton.disabledProperty())
+                    );
+                } else {
+                    unmountButton.setDisable(true);
+                }
+
                 unmountButton.setTooltip(new Tooltip(
-                    "Safe unmounting has not been configured."
+                    managed
+                        ? "Close files on this drive before unmounting."
+                        : "Only drives mounted by this EasyDrive app session "
+                            + "can be unmounted here."
                 ));
+
+                unmountButton.setOnAction(event -> unmountDrive(letter));
 
                 card.getChildren().add(unmountButton);
             }
@@ -234,6 +253,47 @@ public final class DriveManager {
             return card;
         }
 
+        private void unmountDrive(String letter) {
+            if (unmountInProgress.get()) {
+                return;
+            }
+
+            unmountInProgress.set(true);
+            status.setText("Unmounting " + letter + ":...");
+
+            Task<Void> task = new Task<Void>() {
+                @Override
+                protected Void call() throws IOException {
+                    coreBackend.unmount(letter, this::updateMessage);
+                    return null;
+                }
+            };
+
+            task.messageProperty().addListener(
+                (observable, oldValue, newValue) ->
+                    status.setText(newValue)
+            );
+
+            task.setOnSucceeded(event -> {
+                unmountInProgress.set(false);
+                refresh();
+            });
+
+            task.setOnFailed(event -> {
+                unmountInProgress.set(false);
+
+                status.setText(
+                    "Could not unmount " + letter + ": "
+                    + task.getException().getMessage()
+                );
+            });
+
+            Thread worker = new Thread(task, "unmount-" + letter);
+            worker.setDaemon(true);
+            worker.start();
+        }
+
+        //converts bytes to GB
         private static double toGiB(long bytes) {
             return bytes / (1024.0 * 1024 * 1024);
         }

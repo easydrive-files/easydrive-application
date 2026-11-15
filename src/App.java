@@ -1,12 +1,26 @@
-//importing tools & utils used
+//==========Java Util Imports==========
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Collections;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+//=====================================
+
+//==========Other Java Imports==========
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javafx.scene.Node;
+import java.nio.file.DirectoryStream;
+//======================================
+
+//============JavaFX imports============
 import javafx.application.Application;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
-import javafx.animation.Timeline;
-import javafx.util.Duration;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -30,39 +44,30 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import javafx.event.EventHandler;
 import javafx.event.ActionEvent;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.io.IOException;
 import javafx.scene.control.PasswordField;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import javafx.scene.Node;
-import java.nio.file.DirectoryStream;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Collections;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+//================================================
 
 
+// Main Application Class
 public class App extends Application{
     
-    //creating .conf file paths
+    // Creating .conf file paths
     private static final String NEW_CONFIG = "New configuration";
     private static final Path ACTIVE_CONFIG = Path.of("mount-config.conf").toAbsolutePath();
     private static final Path DRIVE_LETTER_CONFIG = Path.of("driveLetter.conf").toAbsolutePath();
+    private final CoreBackend coreBackend = new CoreBackend(ACTIVE_CONFIG.getParent());
     
     @Override
     public void start(Stage primaryStage) {
         primaryStage.setTitle("EasyDrive");
 
-        //root Layout
+        // Root Screen Layout
         BorderPane root= new BorderPane();
         Deque<Node> screenHistory = new ArrayDeque<>();
         Path savedConfigsDir = Path.of("savedConfigs").toAbsolutePath();
         BooleanProperty mountInProgress = new SimpleBooleanProperty(false);
 
-        //creating Mounting Screen progress bar 
+        // Creating Mounting Screen progress bar 
         ProgressBar mountProgress = new ProgressBar(0);
         mountProgress.setMaxWidth(Double.MAX_VALUE);
         Label mountProgressStatus = new Label();
@@ -79,8 +84,8 @@ public class App extends Application{
         mountProgressFooter.managedProperty().bind(mountProgressFooter.visibleProperty());
         root.setBottom(mountProgressFooter);
 
-        //creating the Mounting Screen early so the Continue action can refer to this screen.
-        DriveManager.MountedDriveView mountedScreen = new DriveManager.MountedDriveView();
+        // Creating the Mounting Screen early so the Continue button can refer to this screen.
+        mountedDriveViewer mountedScreen = new mountedDriveViewer(coreBackend);
         continueButton.setOnAction(event -> {
             mountProgressFooter.setVisible(false);
             navigateTo(root, mountedScreen, screenHistory);
@@ -88,7 +93,7 @@ public class App extends Application{
         });
 
 
-        //[WELCOME SCREEN]
+        //==========[WELCOME SCREEN]==========
         Label welcomeLabel = createTitle("Welcome to EasyDrive!");
 
         Button startButton = new Button("Enter");
@@ -99,7 +104,7 @@ public class App extends Application{
         welcomeScreen.setAlignment(Pos.CENTER);
 
 
-        //[HOME SCREEN]
+        //==========[HOME SCREEN]==========
         Label homeTitle = createTitle("EasyDrive Home");
 
         Button hsTutorialButton = new Button("Tutorial");
@@ -118,7 +123,7 @@ public class App extends Application{
 
         BorderPane.setAlignment(homeTitle, Pos.TOP_LEFT);
 
-        //[TUTORIAL SCREEN]
+        //==========[TUTORIAL SCREEN]==========
         Label tutorialTitle = createTitle("Tutorial");
 
         Label tutorialDescription = new Label("<temp description text>");
@@ -134,12 +139,12 @@ public class App extends Application{
         BorderPane.setAlignment(tutorialTitle, Pos.TOP_LEFT);
 
 
-        //[MOUNTING SCREEN]
+        //==========[MOUNTING SCREEN]==========
         Label mountingTitle = createTitle("Mount a Drive");
 
         Label mountingDescription = new Label("What type of Drive would you like to mount?");
 
-        //drive Options
+        // Drive option buttons
         Button testDriveButton = new Button("Test Drive");
         testDriveButton.setPrefWidth(100);
         testDriveButton.setPrefHeight(100);
@@ -168,9 +173,6 @@ public class App extends Application{
         final TextField accessKeyField = new TextField();
         final PasswordField secretKeyField = new PasswordField();
         final TextField endpointField = new TextField();
-        final Label googleLabel = new Label("You have selected the Google Drive Option");
-        googleLabel.setVisible(false);
-        googleLabel.managedProperty().bind(googleLabel.visibleProperty());
 
         Label dlLabel = new Label("The letter this Drive will be assigned to");
         Label dnLabel = new Label("Name of the network Drive");
@@ -254,12 +256,11 @@ public class App extends Application{
         mountGrid.addRow(3, akLabel, accessKeyField);
         mountGrid.addRow(4, skLabel, secretKeyField);
         mountGrid.addRow(5, epLabel, endpointField);
-        mountGrid.addRow(6, googleLabel);
-        mountGrid.addRow(7, formButtons);
-        mountGrid.add(saveStatus, 0, 8, 2, 1);
+        mountGrid.addRow(6, formButtons);
+        mountGrid.add(saveStatus, 0, 7, 2, 1);
         saveStatus.setWrapText(true);
 
-        //keep the form stable while files are prepared and demo progress runs
+        // Keep the form stable while the Python backend prepares the mount.
         mountGrid.disableProperty().bind(mountInProgress);
         root.centerProperty().addListener((observable, oldScreen, newScreen) -> {
             if (newScreen != mountGrid && !mountInProgress.get()) {
@@ -296,7 +297,7 @@ public class App extends Application{
             }
         });
 
-        //cave Configuration & Mount Drive buttons
+        //Configuration & Mount Drive buttons
         EventHandler<ActionEvent> prepareConfig = event -> {
             if (mountInProgress.get()) {
                 return;
@@ -365,6 +366,7 @@ public class App extends Application{
                         + "team_drive = \n"
                         + "client_id = ";
                 }
+                
                 //Update only the settings represented by this drive's fields.
                 config = updateConfigFromFields(
                     original, expectedType, mountName, accessKey, secretKey, endpoint
@@ -409,37 +411,36 @@ public class App extends Application{
             Task<Path> preparation = new Task<Path>() {
                 @Override
                 protected Path call() throws IOException {
-                    return prepareMountFiles(configToMount, expectedType, selectedLetter);
+                    // Check before replacing the shared backend files.
+                    coreBackend.checkCanStart(selectedLetter);
+                    updateMessage("Preparing configuration and drive letter...");
+                    Path configPath = prepareMountFiles(
+                        configToMount, expectedType, selectedLetter
+                    );
+                    coreBackend.mount(
+                        configPath, DRIVE_LETTER_CONFIG, selectedLetter, this::updateMessage
+                    );
+                    return configPath;
                 }
             };
-            preparation.setOnSucceeded(done -> {
-                mountProgress.setProgress(0.2);
-                mountProgressStatus.setText("Deleting sys 32");
-
-                //temporary demonstration. Replace with status updates from Python, passed to applyMountStatus below.
-                Timeline mountingProgress = new Timeline(
-                    new KeyFrame(Duration.seconds(2),
-                        new KeyValue(mountProgress.progressProperty(), 1.0))
-                );
-                mountingProgress.setOnFinished(finished -> applyMountStatus(
-                    mountProgress, mountProgressStatus, continueButton, mountInProgress,
-                    1.0,
-                    "Files prepared",
-                    true
-                ));
-                mountingProgress.play();
-            });
+            preparation.messageProperty().addListener(
+                (observable, oldMessage, newMessage) -> mountProgressStatus.setText(newMessage)
+            );
+            preparation.setOnSucceeded(done -> applyMountStatus(
+                mountProgress, mountProgressStatus, continueButton, mountInProgress,
+                1.0, "Drive " + selectedLetter + ":\\ is available. Click Continue.", true
+            ));
 
             preparation.setOnFailed(failed -> {
                 mountProgress.setProgress(0);
                 mountProgressStatus.setText(
-                    "Preparation failed: " + preparation.getException().getMessage()
+                    "Mount failed: " + preparation.getException().getMessage()
                 );
                 continueButton.setDisable(true);
                 mountInProgress.set(false);
             });
 
-            Thread worker = new Thread(preparation, "mount-file-preparation");
+            Thread worker = new Thread(preparation, "python-mount-backend");
             worker.setDaemon(true);
             worker.start();
         };
@@ -472,7 +473,6 @@ public class App extends Application{
             for (javafx.scene.Node field : s3Fields){
                 field.setVisible(true);
             }
-            googleLabel.setVisible(false);
             saveStatus.setText("");
             configFileName.set("test-mount-config.conf");
             refreshSavedConfigs(
@@ -485,7 +485,6 @@ public class App extends Application{
             for (javafx.scene.Node field :s3Fields){
                 field.setVisible(false);
             }
-            googleLabel.setVisible(true); 
             saveStatus.setText("");
             configFileName.set("google-mount-config.conf");
             refreshSavedConfigs(
@@ -531,7 +530,6 @@ public class App extends Application{
         EventHandler<ActionEvent> openTutorial = event -> {navigateTo(root, tutorialScreen, screenHistory);};
         EventHandler<ActionEvent> openMounting = event -> {
             clearMountInputs.run();
-            googleLabel.setVisible(false);
 
             driveLetter.getSelectionModel().clearSelection();
             driveLetter.setValue(null);
@@ -539,7 +537,7 @@ public class App extends Application{
             driveLetter.setDisable(true);
 
             try {
-                driveLetter.getItems().setAll(DriveManager.getAvailableDriveLetters());
+                driveLetter.getItems().setAll(driveLetterTest.getAvailableDriveLetters());
 
                 if (driveLetter.getItems().isEmpty()) {
                     saveStatus.setText("No drive letters available.");
@@ -812,7 +810,7 @@ public class App extends Application{
         return updated;
     }
 
-    //method for the mounting progress bar (update during integration)
+    // Progress remains indeterminate until the selected drive appears in Windows.
     private void applyMountStatus(ProgressBar bar, Label messageLabel, Button continueButton, BooleanProperty inProgress, double fraction, String message, boolean complete) {
         bar.setProgress(complete ? 1.0 : (fraction < 0 ? ProgressBar.INDETERMINATE_PROGRESS : Math.max(0, Math.min(1, fraction))));
         messageLabel.setText(message);
