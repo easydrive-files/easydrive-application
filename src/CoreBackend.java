@@ -26,7 +26,7 @@ public final class CoreBackend {
 
     public CoreBackend(Path projectDirectory) {
         this(projectDirectory,
-            Path.of(System.getProperty("easydrive.core", "core.py")),
+            Path.of(System.getProperty("easydrive.core", "../python-and-scripting/core.py")),
             System.getProperty("easydrive.python", "python"),
             Duration.ofSeconds(Long.getLong("easydrive.mountTimeoutSeconds", 300L)),
             letter -> Files.isDirectory(Path.of(letter + ":\\")));

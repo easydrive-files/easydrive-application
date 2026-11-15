@@ -70,7 +70,7 @@ public final class DriveManager {
         private final BooleanProperty unmountInProgress = new SimpleBooleanProperty(false);
     
 
-        public mountedDriveViewer(CoreBackend coreBackend) {
+        public MountedDriveView(CoreBackend coreBackend) {
             this.coreBackend = Objects.requireNonNull(coreBackend);
 
             setPadding(new Insets(20));
