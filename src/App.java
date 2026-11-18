@@ -16,12 +16,18 @@ import javafx.scene.Node;
 import java.nio.file.DirectoryStream;
 //======================================
 
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.SequentialTransition;
+import javafx.animation.TranslateTransition;
 //============JavaFX imports============
 import javafx.application.Application;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.beans.property.SimpleStringProperty;
@@ -45,6 +51,7 @@ import javafx.stage.Stage;
 import javafx.event.EventHandler;
 import javafx.event.ActionEvent;
 import javafx.scene.control.PasswordField;
+import javafx.util.Duration;
 //================================================
 
 
@@ -94,14 +101,53 @@ public class App extends Application{
 
 
         //==========[WELCOME SCREEN]==========
+        
         Label welcomeLabel = createTitle("Welcome to EasyDrive!");
 
-        Button startButton = new Button("Enter");
-        startButton.setPrefWidth(140);
-        startButton.setStyle("-fx-font-size: 16px;");
+        Button startButton = new Button("Get Started");
+        startButton.setPrefWidth(180);
+        startButton.setPrefHeight(45);
 
-        VBox welcomeScreen = new VBox(15, welcomeLabel, startButton);
+        styleOtherButton(startButton);
+
+        VBox welcomeScreen = new VBox(25, welcomeLabel, startButton);
         welcomeScreen.setAlignment(Pos.CENTER);
+        welcomeScreen.setPadding(new Insets(40));
+        welcomeScreen.setStyle("-fx-background-color: #F1F5F9;");
+        welcomeScreen.setOpacity(0);
+        welcomeScreen.setTranslateY(30);
+
+        startButton.setScaleX(0.8);
+        startButton.setScaleY(0.8);
+
+        FadeTransition fade = new FadeTransition(
+            Duration.millis(1000), welcomeScreen
+        );
+        fade.setFromValue(0);
+        fade.setToValue(1);
+
+        TranslateTransition slide = new TranslateTransition(
+            Duration.millis(800), welcomeScreen
+        );
+        slide.setFromY(30);
+        slide.setToY(0);
+
+        ParallelTransition entrance = new ParallelTransition(
+            fade, slide
+        );
+
+        ScaleTransition buttonPop = new ScaleTransition(
+            Duration.millis(400), startButton
+        );
+        buttonPop.setFromX(0.8);
+        buttonPop.setFromY(0.8);
+        buttonPop.setToX(1.0);
+        buttonPop.setToY(1.0);
+
+        SequentialTransition fullAnimation =
+            new SequentialTransition(entrance, buttonPop);
+
+        fullAnimation.play();
 
 
         //==========[HOME SCREEN]==========
@@ -110,6 +156,10 @@ public class App extends Application{
         Button hsTutorialButton = new Button("Tutorial");
         Button hsMountButton = new Button("Mount a Drive");
         Button hsMountedButton = new Button("Mounted Drives");
+
+        styleOtherButton(hsTutorialButton);
+        styleOtherButton(hsMountButton);
+        styleOtherButton(hsMountedButton);
 
         HBox homeContent = new HBox(10, hsTutorialButton, hsMountButton, hsMountedButton);
         homeContent.setPadding(new Insets(20));
@@ -143,14 +193,21 @@ public class App extends Application{
         Label mountingTitle = createTitle("Mount a Drive");
 
         Label mountingDescription = new Label("What type of Drive would you like to mount?");
+        mountingDescription.setStyle(
+            "-fx-text-fill: black;" +
+            "-fx-font-size: 24px;" +
+            "-fx-font-weight: bold;"
+        );
 
         // Drive option buttons
         Button testDriveButton = new Button("Test Drive");
-        testDriveButton.setPrefWidth(100);
+        styleOtherButton(testDriveButton);
+        testDriveButton.setPrefWidth(150);
         testDriveButton.setPrefHeight(100);
 
         Button googleDriveButton = new Button("Google Drive");
-        googleDriveButton.setPrefWidth(100);
+        styleOtherButton(googleDriveButton);
+        googleDriveButton.setPrefWidth(150);
         googleDriveButton.setPrefHeight(100);
 
         StringProperty configFileName = new SimpleStringProperty("example");
@@ -514,6 +571,13 @@ public class App extends Application{
         Button backButton = new Button("Back");
         Button exitButton = new Button("Exit");
 
+        styleTopButton(homeButton);
+        styleTopButton(tutorialButton);
+        styleTopButton(mountingButton);
+        styleTopButton(mountedButton);
+        styleTopButton(backButton);
+        styleTopButton(exitButton);
+
         backButton.setDisable(true);
         root.centerProperty().addListener((observable, oldScreen, newScreen) -> {backButton.setDisable(screenHistory.isEmpty());});
 
@@ -586,7 +650,7 @@ public class App extends Application{
         root.setTop(null);
         root.setCenter(welcomeScreen);
 
-        Scene scene = new Scene(root, 1500, 900);
+        Scene scene = new Scene(root, 1050, 630);
         primaryStage.setScene(scene);
         primaryStage.show();
     }
@@ -600,11 +664,43 @@ public class App extends Application{
             return;
         }
 
-        if(currentScreen != null){
+        if (currentScreen != null) {
             history.push(currentScreen);
-        }
 
-        root.setCenter(nextScreen);
+            // Fade out current screen
+            FadeTransition fadeOut = new FadeTransition(
+                    Duration.millis(200), currentScreen
+            );
+
+            fadeOut.setFromValue(1.0);
+            fadeOut.setToValue(0.0);
+
+            fadeOut.setOnFinished(event -> {
+
+                // Replace screen after fade out
+                root.setCenter(nextScreen);
+
+                // Reset opacity
+                nextScreen.setOpacity(0.0);
+
+                // Fade in new screen
+                FadeTransition fadeIn = new FadeTransition(
+                        Duration.millis(300), nextScreen
+                );
+
+                fadeIn.setFromValue(0.0);
+                fadeIn.setToValue(1.0);
+
+                fadeIn.play();
+            });
+
+            fadeOut.play();
+
+        } else {
+            // First screen: no transition needed
+            root.setCenter(nextScreen);
+            nextScreen.setOpacity(1.0);
+        }
     }
 
     // Method that enables functionality of the back button
@@ -818,6 +914,105 @@ public class App extends Application{
         messageLabel.setText(message);
         continueButton.setDisable(!complete);
         inProgress.set(!complete);
+    }
+
+    //Applies style to a button given to it (this is for top bar buttons)
+    private void styleTopButton(Button button) {
+        button.setStyle(
+            "-fx-background-color: #FFFFFF;" +
+            "-fx-text-fill: black;" +
+            "-fx-font-size: 16px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-background-radius: 10px;" +
+            "-fx-max-height: Infinity" +
+            "-fx-cursor: hand;"
+        );
+
+        button.setOnMouseEntered(e -> {
+            ScaleTransition hover = new ScaleTransition(
+                Duration.millis(150), button
+            );
+            hover.setToX(1.05);
+            hover.setToY(1.05);
+            hover.play();
+
+            button.setStyle(
+                "-fx-background-color: #DDDDDD;" +
+                "-fx-text-fill: black;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-max-height: Infinity" +
+                "-fx-cursor: hand;"
+            );
+        });
+
+        button.setOnMouseExited(e -> {
+            ScaleTransition reset = new ScaleTransition(
+                Duration.millis(150), button
+            );
+            reset.setToX(1.0);
+            reset.setToY(1.0);
+            reset.play();
+
+            button.setStyle(
+                "-fx-background-color: #FFFFFF;" +
+                "-fx-text-fill: black;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-max-height: Infinity" +
+                "-fx-cursor: hand;"
+            );
+        });
+    }
+
+    //Applies style to a button given to it (this is for all other buttons)
+    private void styleOtherButton(Button button) {
+        button.setStyle(
+            "-fx-background-color: #008db8dc;" +
+            "-fx-text-fill: white;" +
+            "-fx-font-size: 16px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-background-radius: 10px;" +
+            "-fx-cursor: hand;"
+        );
+
+        button.setOnMouseEntered(e -> {
+            ScaleTransition hover = new ScaleTransition(
+                Duration.millis(150), button
+            );
+            hover.setToX(1.05);
+            hover.setToY(1.05);
+            hover.play();
+
+            button.setStyle(
+                "-fx-background-color: #016381dc;" +
+                "-fx-text-fill: white;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-cursor: hand;"
+            );
+        });
+
+        button.setOnMouseExited(e -> {
+            ScaleTransition reset = new ScaleTransition(
+                Duration.millis(150), button
+            );
+            reset.setToX(1.0);
+            reset.setToY(1.0);
+            reset.play();
+
+            button.setStyle(
+                "-fx-background-color: #008db8dc;" +
+                "-fx-text-fill: white;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-cursor: hand;"
+            );
+        });
     }
 
     public static void main(String[] args) {
