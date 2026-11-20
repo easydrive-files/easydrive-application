@@ -1,6 +1,7 @@
 # Builds/artifacts
 bin/
 *.class
+lib/
 
 # Idea
 .idea/
@@ -9,6 +10,14 @@ bin/
 # vscode
 .vscode/
 
+# Python
+__pycache__/
+
 # Configs
 *.conf
 savedConfigs/
+.env
+
+# Runtime artifacts
+mount-sessions/
+*.log
