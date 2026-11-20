@@ -159,7 +159,7 @@ public class App extends Application{
         HBox driveOptions = new HBox(10, testDriveButton, googleDriveButton);
         driveOptions.setAlignment(Pos.CENTER);
 
-        //inputs for the user, changes based on what Drive option the user chooses
+        // Inputs for the user, changes based on what Drive option the user chooses
         GridPane mountGrid = new GridPane();
         mountGrid.setPadding(new Insets(10,10,10,10));
         mountGrid.setVgap(5);
@@ -193,7 +193,7 @@ public class App extends Application{
 
         StringProperty loadedConfigText = new SimpleStringProperty("");
 
-        //load saved values into the existing form and keep them editable.
+        // Load saved values into the existing form and keep them editable.
         savedConfigDropdown.valueProperty().addListener(
             (observable, oldValue, newValue) -> {
                 boolean usingSavedConfig =
@@ -230,7 +230,7 @@ public class App extends Application{
             }
         );
 
-        //grouping fields that will disapPear on the google drive page as a single node
+        // Grouping fields that will disapPear on the google drive page as a single node
         javafx.scene.Node[] s3Fields = {akLabel, accessKeyField, skLabel, secretKeyField, epLabel, endpointField};
         for (javafx.scene.Node field : s3Fields){
             field.managedProperty().bind(field.visibleProperty());
@@ -297,7 +297,7 @@ public class App extends Application{
             }
         });
 
-        //Configuration & Mount Drive buttons
+        // Configuration & Mount Drive buttons
         EventHandler<ActionEvent> prepareConfig = event -> {
             if (mountInProgress.get()) {
                 return;
@@ -367,7 +367,7 @@ public class App extends Application{
                         + "client_id = ";
                 }
                 
-                //Update only the settings represented by this drive's fields.
+                // Update only the settings represented by this drive's fields.
                 config = updateConfigFromFields(
                     original, expectedType, mountName, accessKey, secretKey, endpoint
                 );
@@ -377,7 +377,7 @@ public class App extends Application{
             }
 
             if (savingProfile) {
-                //editing the section name does not rename the saved file.
+                // Editing the section name does not rename the saved file.
                 Path outputFile = usingSavedConfig
                     ? savedConfigsDir.resolve(selectedConfig)
                     : savedConfigsDir.resolve(mountName + "-config.conf");
@@ -387,7 +387,7 @@ public class App extends Application{
                     refreshSavedConfigs(
                         savedConfigDropdown, savedConfigsDir, expectedType, saveStatus
                     );
-                    //reload the saved result so subsequent edits use the latest values.
+                    // Reload the saved result so subsequent edits use the latest values.
                     savedConfigDropdown.getSelectionModel().select(
                         outputFile.getFileName().toString()
                     );
@@ -448,14 +448,14 @@ public class App extends Application{
         mountButton.setOnAction(prepareConfig);
         saveConfigButton.setOnAction(prepareConfig);
 
-        //runnable that cleares out all user inputs
+        // Runnable that cleares out all user inputs
         Runnable clearMountInputs = () ->{
             driveName.clear();
             accessKeyField.clear();
             secretKeyField.clear();
             endpointField.clear();
 
-            //resetting driveLetter
+            // Resetting driveLetter
             driveLetter.getSelectionModel().clearSelection();
             driveLetter.setValue(null);
 
@@ -467,7 +467,7 @@ public class App extends Application{
             saveStatus.setText("");
         };
 
-        //button Navigation for Mounting Screen
+        // Button Navigation for Mounting Screen
         testDriveButton.setOnAction(event -> {
             clearMountInputs.run();
             for (javafx.scene.Node field : s3Fields){
@@ -504,8 +504,9 @@ public class App extends Application{
         BorderPane.setAlignment(mountingTitle, Pos.TOP_LEFT);
 
 
-        //[MOUNTED DRIVES SCREEN]
-        //top menu buttons
+        //==========[MOUNTED DRIVES SCREEN]==========
+
+        //Top menu buttons
         Button homeButton = new Button("Home");
         Button tutorialButton = new Button("Tutorial");
         Button mountingButton = new Button("Mount a Drive");
@@ -516,7 +517,7 @@ public class App extends Application{
         backButton.setDisable(true);
         root.centerProperty().addListener((observable, oldScreen, newScreen) -> {backButton.setDisable(screenHistory.isEmpty());});
 
-        //spacer that pushes the exit button all the way to the right
+        // spacer that pushes the exit button all the way to the right
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
@@ -526,7 +527,7 @@ public class App extends Application{
         topMenu.setStyle("-fx-background-color: #008db8dc;");
         topMenu.disableProperty().bind(mountInProgress);
 
-        //setting Shared button actions
+        // Setting Shared button actions
         EventHandler<ActionEvent> openTutorial = event -> {navigateTo(root, tutorialScreen, screenHistory);};
         EventHandler<ActionEvent> openMounting = event -> {
             clearMountInputs.run();
@@ -561,7 +562,7 @@ public class App extends Application{
             mountedScreen.refresh();
         };
 
-        //other Navigation Actions
+        // Other Navigation Actions
         homeButton.setOnAction(event -> navigateTo(root, homeScreen, screenHistory));
         tutorialButton.setOnAction(openTutorial);
         hsTutorialButton.setOnAction(openTutorial);
@@ -572,7 +573,7 @@ public class App extends Application{
         backButton.setOnAction(event -> {
             goBack(root, screenHistory);
 
-            // Welcome has no top menu
+            // welcome screen has no top menu
             if (root.getCenter() == welcomeScreen) {
                 root.setTop(null);
             }
@@ -581,7 +582,7 @@ public class App extends Application{
 
         startButton.setOnAction(event -> {navigateTo(root, homeScreen, screenHistory); root.setTop(topMenu);});
 
-        //show welcome screen without the menu on startup
+        // Show welcome screen without the menu on startup
         root.setTop(null);
         root.setCenter(welcomeScreen);
 
@@ -590,11 +591,11 @@ public class App extends Application{
         primaryStage.show();
     }
 
-    //method for button navigation
+    // Method for button navigation
     private void navigateTo(BorderPane root, Node nextScreen, Deque<Node> history){
         Node currentScreen = root.getCenter();
 
-        //avoiding duplicating the current screen
+        // Avoiding duplicating the current screen
         if(currentScreen == nextScreen){
             return;
         }
@@ -606,14 +607,14 @@ public class App extends Application{
         root.setCenter(nextScreen);
     }
 
-    //method that enables functionality of the back button
+    // Method that enables functionality of the back button
     private void goBack(BorderPane root, Deque<Node> history){
         if(!history.isEmpty()){
             root.setCenter(history.pop());
         }
     }
 
-    //method for creating screen titles
+    // Method for creating screen titles
     private Label createTitle(String text){
         Label title = new Label(text);
         title.setStyle(
@@ -624,12 +625,12 @@ public class App extends Application{
         return title;
     }
 
-    //accept one supported drive section per saved file.
+    // Accept one supported drive section per saved file.
     private String readConfigType(Path source) throws IOException {
         return parseConfigType(Files.readString(source));
     }
 
-    //method that determines which drive/config type is being used
+    // Method that determines which drive/config type is being used
     private String parseConfigType(String contents) throws IOException {
 
         Pattern sectionPattern = Pattern.compile(
@@ -662,7 +663,7 @@ public class App extends Application{
         throw new IOException("Unsupported drive type: " + type);
     }
 
-    //method that reloads all of the saved configs
+    // Method that reloads all of the saved configs
     private void refreshSavedConfigs(
             ComboBox<String> dropdown, Path directory,
             String expectedType, Label status) {
@@ -701,14 +702,14 @@ public class App extends Application{
         }
     }
 
-    //method that makes sure the config matches the selected drive type
+    // Method that makes sure the config matches the selected drive type
     private void requireConfigType(String contents, String expectedType) throws IOException {
         if (!expectedType.equals(parseConfigType(contents))) {
             throw new IOException("This config does not match the selected drive type.");
         }
     }
 
-    //method saving the edited config file
+    // Method saving the edited config file
     private void saveEditedConfig(Path target, String contents, String expectedType)
             throws IOException {
         //validate before overwriting the existing profile.
@@ -716,12 +717,12 @@ public class App extends Application{
         Files.writeString(target, contents);
     }
 
-    //method deleting the current config selected
+    // Method deleting the current config selected
     private void deleteSavedConfig(Path target) throws IOException {
         Files.delete(target);
     }
 
-    //method prepping both .conf files used in mounting the drives
+    // Method prepping both .conf files used in mounting the drives
     private Path prepareMountFiles(String contents, String expectedType, String letter)
             throws IOException {
         requireConfigType(contents, expectedType);
@@ -729,14 +730,14 @@ public class App extends Application{
             throw new IOException("Select a drive letter from A to Z.");
         }
 
-        //both files are overwritten for every Mount Drive request.
-        //driveLetter.conf contains just the letter plus a newline, e.g. Z\n.
+        // Both files are overwritten for every Mount Drive request.
+        // DriveLetter.conf contains just the letter plus a newline, e.g. Z\n.
         Files.writeString(ACTIVE_CONFIG, contents);
         Files.writeString(DRIVE_LETTER_CONFIG, letter + "\n");
         return ACTIVE_CONFIG;
     }
 
-    //method reading the .conf name
+    // Method reading the .conf name
     private String readConfigName(String contents) throws IOException {
         Matcher section = Pattern.compile(
             "^\\h*\\[([^\\r\\n\\]]+)\\]\\h*$", Pattern.MULTILINE
@@ -757,6 +758,7 @@ public class App extends Application{
     private String readConfigValue(String contents, String key) {
         Matcher setting = configValuePattern(key).matcher(contents);
         String value = "";
+        
         // If a key is duplicated, show the final value. An edit updates all copies.
         while (setting.find()) {
             value = setting.group(1).replaceFirst("^\\h*", "");
