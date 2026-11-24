@@ -1,11 +1,16 @@
 # Builds/artifacts
 bin/
+out/
 *.class
 lib/
 
 # Idea
-.idea/
+.idea/*
+!.idea/modules.xml
+!.idea/misc.xml
+!.idea/vcs.xml
 *.iml
+!/.idea/easydrive-application.iml
 
 # vscode
 .vscode/
