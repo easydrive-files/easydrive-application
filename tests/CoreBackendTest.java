@@ -17,13 +17,18 @@ public final class CoreBackendTest {
         session = pathlib.Path(sys.argv[1]).parent
         root = session.parent.parent
         letter = pathlib.Path(sys.argv[2]).read_text().strip()
-        (session / 'mount-control.json').write_text(json.dumps({'letter': letter}))
+        preflight = (root / (letter + '.preflight')).exists()
+        if not preflight:
+            (session / 'mount-control.json').write_text(json.dumps({'letter': letter}))
         (root / (letter + '.started')).write_text('started')
         exit_file = root / (letter + '.exit')
         while not exit_file.exists():
             time.sleep(0.02)
         if exit_file.read_text() != '0':
-            print('Mount failed: Remote storage is unavailable. No drive was mounted.', flush=True)
+            if preflight:
+                print('Mount failed: Drive Z: is already in use. Please pick a different drive letter.', flush=True)
+            else:
+                print('Mount failed: Remote storage is unavailable. No drive was mounted.', flush=True)
         sys.exit(int(exit_file.read_text()))
         """;
     private static final String FAKE_UNMOUNT = """
@@ -51,6 +56,9 @@ public final class CoreBackendTest {
         }
         try (Fixture test = new Fixture(args[0], scratch)) {
             preparationFailureReleasesLetter(test);
+        }
+        try (Fixture test = new Fixture(args[0], scratch)) {
+            driveLetterTakenDuringPreflight(test);
         }
         System.out.println("PASS: all CoreBackend regression checks");
     }
@@ -131,6 +139,32 @@ public final class CoreBackendTest {
             test.backend.checkCanStart("Z");
         }
         System.out.println("PASS: preparation failure releases drive reservation");
+    }
+
+    private static void driveLetterTakenDuringPreflight(Fixture test) throws Exception {
+        Files.writeString(test.root.resolve("Z.preflight"), "preflight");
+        CountDownLatch delayed = new CountDownLatch(1);
+        CompletableFuture<Path> mount = test.mount("Z", delayed::countDown);
+        test.awaitStarted("Z");
+        // Another application claims the letter while Python is checking the remote.
+        Files.writeString(test.root.resolve("Z.ready"), "another application's drive");
+        require(delayed.await(5, TimeUnit.SECONDS), "Foreign drive was accepted before backend checks finished");
+        require(!mount.isDone(), "Foreign drive was reported as a successful mount");
+        Files.writeString(test.root.resolve("Z.exit"), "1");
+        try {
+            mount.get(5, TimeUnit.SECONDS);
+            throw new AssertionError("Taken letter was accepted");
+        } catch (java.util.concurrent.ExecutionException expected) {
+            require(expected.getCause() instanceof IOException, "Expected mount failure");
+            require(expected.getCause().getMessage().contains("pick a different drive letter"),
+                "User was not told to choose another letter");
+        }
+        require(!test.backend.canUnmount("Z"), "Foreign drive was treated as owned by this app");
+        require(Files.exists(test.root.resolve("Z.ready")), "Foreign drive was modified");
+        test.backend.checkCanStart("Y");
+        Files.delete(test.root.resolve("Z.ready"));
+        test.backend.checkCanStart("Z");
+        System.out.println("PASS: occupied letter during preflight is rejected with a retry message");
     }
 
     private static void require(boolean condition, String message) {

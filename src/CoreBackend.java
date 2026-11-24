@@ -63,7 +63,8 @@ public final class CoreBackend {
                 + letter + ":. Check core-" + letter + ".log before retrying.");
         }
         if (driveIsReady.test(letter)) {
-            throw new IOException("Drive " + letter + ": is already in use.");
+            throw new IOException("Drive " + letter
+                + ": is already in use. Please pick a different drive letter.");
         }
         Process previous = processes.get(letter);
         if (previous != null && previous.isAlive()) {
@@ -147,7 +148,10 @@ public final class CoreBackend {
                 throw new IOException("core.py exited with code " + process.exitValue()
                     + ". " + mountFailureDetails(log) + "See " + log);
             }
-            if (driveIsReady.test(letter)) {
+            // Until Python launches rclone, an appearing drive may belong to
+            // another application. Let the backend's final letter check finish.
+            if (Files.isRegularFile(session.resolve("mount-control.json"))
+                    && driveIsReady.test(letter)) {
                 status.accept("Drive " + letter + ":\\ is available.");
                 return log;
             }
