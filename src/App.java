@@ -23,7 +23,10 @@ import javafx.animation.SequentialTransition;
 import javafx.animation.TranslateTransition;
 //============JavaFX imports============
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
 import javafx.scene.control.ProgressBar;
@@ -73,6 +76,8 @@ public class App extends Application{
         Deque<Node> screenHistory = new ArrayDeque<>();
         Path savedConfigsDir = Path.of("savedConfigs").toAbsolutePath();
         BooleanProperty mountInProgress = new SimpleBooleanProperty(false);
+        ObjectProperty<Task<Path>> activeMount = new SimpleObjectProperty<>();
+        VBox mountRequests = new VBox(4);
 
         // Creating Mounting Screen progress bar 
         ProgressBar mountProgress = new ProgressBar(0);
@@ -84,7 +89,7 @@ public class App extends Application{
         HBox progressActions = new HBox(15, mountProgressStatus, continueButton);
         progressActions.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(mountProgressStatus, Priority.ALWAYS);
-        VBox mountProgressFooter = new VBox(8, mountProgress, progressActions);
+        VBox mountProgressFooter = new VBox(8, mountProgress, progressActions, mountRequests);
         mountProgressFooter.setPadding(new Insets(15));
         mountProgressFooter.setStyle("-fx-background-color: #eeeeee;");
         mountProgressFooter.setVisible(false);
@@ -465,6 +470,9 @@ public class App extends Application{
             );
 
             final String configToMount = config;
+            Label requestStatus = new Label("Drive " + selectedLetter + ": preparing mount...");
+            requestStatus.setWrapText(true);
+            mountRequests.getChildren().add(requestStatus);
             Task<Path> preparation = new Task<Path>() {
                 @Override
                 protected Path call() throws IOException {
@@ -475,20 +483,46 @@ public class App extends Application{
                         configToMount, expectedType, selectedLetter
                     );
                     coreBackend.mount(
-                        configPath, DRIVE_LETTER_CONFIG, selectedLetter, this::updateMessage
+                        configPath, DRIVE_LETTER_CONFIG, selectedLetter, this::updateMessage,
+                        () -> Platform.runLater(() -> {
+                            if (activeMount.get() == this && isRunning()) {
+                                mountInProgress.set(false);
+                            }
+                        })
                     );
                     return configPath;
                 }
             };
+            activeMount.set(preparation);
             preparation.messageProperty().addListener(
-                (observable, oldMessage, newMessage) -> mountProgressStatus.setText(newMessage)
+                (observable, oldMessage, newMessage) -> {
+                    requestStatus.setText("Drive " + selectedLetter + ": " + newMessage);
+                    if (activeMount.get() == preparation) {
+                        mountProgressStatus.setText(newMessage);
+                    }
+                }
             );
-            preparation.setOnSucceeded(done -> applyMountStatus(
-                mountProgress, mountProgressStatus, continueButton, mountInProgress,
-                1.0, "Drive " + selectedLetter + ":\\ is available. Click Continue.", true
-            ));
+            preparation.setOnSucceeded(done -> {
+                mountProgressFooter.setVisible(true);
+                requestStatus.setText("Drive " + selectedLetter + ":\\ is available.");
+                if (activeMount.get() == preparation) {
+                    applyMountStatus(
+                        mountProgress, mountProgressStatus, continueButton, mountInProgress,
+                        1.0, "Drive " + selectedLetter + ":\\ is available. Click Continue.", true
+                    );
+                }
+                if (root.getCenter() == mountedScreen) {
+                    mountedScreen.refresh();
+                }
+            });
 
             preparation.setOnFailed(failed -> {
+                mountProgressFooter.setVisible(true);
+                requestStatus.setText("Drive " + selectedLetter + ": mount failed: "
+                    + preparation.getException().getMessage());
+                if (activeMount.get() != preparation) {
+                    return;
+                }
                 mountProgress.setProgress(0);
                 mountProgressStatus.setText(
                     "Mount failed: " + preparation.getException().getMessage()
