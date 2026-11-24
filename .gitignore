@@ -5,12 +5,8 @@ out/
 lib/
 
 # Idea
-.idea/*
-!.idea/modules.xml
-!.idea/misc.xml
-!.idea/vcs.xml
+.idea/
 *.iml
-!/.idea/easydrive-application.iml
 
 # vscode
 .vscode/
