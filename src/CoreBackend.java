@@ -261,7 +261,7 @@ public final class CoreBackend {
             }
 
             status.accept(
-                "Waiting for drive " + letter + ": to disappear..."
+                "Unmount in progress."
             );
 
             long deadline =

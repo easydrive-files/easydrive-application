@@ -30,7 +30,6 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.concurrent.Task;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.control.SplitPane;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.beans.property.SimpleStringProperty;
@@ -38,12 +37,14 @@ import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Separator;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.Priority;
@@ -205,7 +206,7 @@ public class App extends Application{
         );
 
         // Drive option buttons
-        Button testDriveButton = new Button("Test Drive");
+        Button testDriveButton = new Button("S3 Drive");
         styleOtherButton(testDriveButton);
         testDriveButton.setPrefWidth(150);
         testDriveButton.setPrefHeight(100);
@@ -223,10 +224,20 @@ public class App extends Application{
 
         // Inputs for the user, changes based on what Drive option the user chooses
         GridPane mountGrid = new GridPane();
-        mountGrid.setPadding(new Insets(10,10,10,10));
-        mountGrid.setVgap(5);
-        mountGrid.setHgap(5);
+        mountGrid.setPadding(new Insets(30));
+        mountGrid.setVgap(16);
+        mountGrid.setHgap(20);
         mountGrid.setAlignment(Pos.CENTER);
+        mountGrid.setMaxWidth(680);
+
+        // Styling for grid
+        mountGrid.setStyle(
+            "-fx-background-color: white;" +
+            "-fx-background-radius: 14px;" +
+            "-fx-border-color: #e2e8f0;" +
+            "-fx-border-radius: 14px;" +
+            "-fx-border-width: 1px;"
+        );
 
         ObservableList<String> driveLetters = FXCollections.observableArrayList();
 
@@ -236,11 +247,78 @@ public class App extends Application{
         final PasswordField secretKeyField = new PasswordField();
         final TextField endpointField = new TextField();
 
-        Label dlLabel = new Label("The letter this Drive will be assigned to");
+        // Form fields styling 
+        driveLetter.setStyle(
+            "-fx-pref-height: 38px;" +
+            "-fx-background-color: #ffffff;" +
+            "-fx-border-color: #cbd5e1;" +
+            "-fx-border-radius: 6px;" +
+            "-fx-background-radius: 6px;" +
+            "-fx-padding: 7px 10px;" +
+            "-fx-text-fill: #1e293b;" +
+            "-fx-prompt-text-fill: #94a3b8;" +
+            "-fx-max-width: 80px;"
+        );
+        driveName.setStyle(
+            "-fx-pref-height: 38px;" +
+            "-fx-background-color: #ffffff;" +
+            "-fx-border-color: #cbd5e1;" +
+            "-fx-border-radius: 6px;" +
+            "-fx-background-radius: 6px;" +
+            "-fx-padding: 7px 10px;" +
+            "-fx-text-fill: #1e293b;" +
+            "-fx-prompt-text-fill: #94a3b8;"
+        );
+        accessKeyField.setStyle(
+            "-fx-pref-height: 38px;" +
+            "-fx-background-color: #ffffff;" +
+            "-fx-border-color: #cbd5e1;" +
+            "-fx-border-radius: 6px;" +
+            "-fx-background-radius: 6px;" +
+            "-fx-padding: 7px 10px;" +
+            "-fx-text-fill: #1e293b;" +
+            "-fx-prompt-text-fill: #94a3b8;"
+        );
+        secretKeyField.setStyle(
+            "-fx-pref-height: 38px;" +
+            "-fx-background-color: #ffffff;" +
+            "-fx-border-color: #cbd5e1;" +
+            "-fx-border-radius: 6px;" +
+            "-fx-background-radius: 6px;" +
+            "-fx-padding: 7px 10px;" +
+            "-fx-text-fill: #1e293b;" +
+            "-fx-prompt-text-fill: #94a3b8;"
+        );
+        endpointField.setStyle(
+            "-fx-pref-height: 38px;" +
+            "-fx-background-color: #ffffff;" +
+            "-fx-border-color: #cbd5e1;" +
+            "-fx-border-radius: 6px;" +
+            "-fx-background-radius: 6px;" +
+            "-fx-padding: 7px 10px;" +
+            "-fx-text-fill: #1e293b;" +
+            "-fx-prompt-text-fill: #94a3b8;"
+        );
+
+        Label dlLabel = new Label("Letter assigned to Drive");
         Label dnLabel = new Label("Name of the network Drive");
         Label akLabel = new Label("Access Key for the Drive");
         Label skLabel = new Label("Secret Key for the Drive");
-        Label epLabel = new Label("Endpoint URL (including http:// or https://)");
+        Label epLabel = new Label("Endpoint URL");
+        Label endpointHint = new Label("Include http:// or https://");
+
+        // Styling labels
+        styleLabel(dlLabel);
+        styleLabel(dnLabel);
+        styleLabel(akLabel);
+        styleLabel(skLabel);
+        styleLabel(epLabel);
+
+        endpointHint.setStyle(
+            "-fx-font-size: 11px;" +
+            "-fx-text-fill: #94a3b8;" +
+            "-fx-padding: 0 0 0 2px;"
+        );
 
         Button mountButton = new Button("Mount Drive");
         Label saveStatus = new Label();
@@ -252,6 +330,22 @@ public class App extends Application{
         savedConfigDropdown.setPrefWidth(280);
         Button deleteConfigButton = new Button("Delete");
         deleteConfigButton.setDisable(true);
+
+        // Styling for buttons and last form field
+        styleOtherButton(mountButton);
+        styleOtherButton(saveConfigButton);
+        styleOtherButton(deleteConfigButton);
+
+        savedConfigDropdown.setStyle(
+            "-fx-pref-height: 38px;" +
+            "-fx-background-color: #ffffff;" +
+            "-fx-border-color: #cbd5e1;" +
+            "-fx-border-radius: 6px;" +
+            "-fx-background-radius: 6px;" +
+            "-fx-padding: 7px 10px;" +
+            "-fx-text-fill: #1e293b;" +
+            "-fx-prompt-text-fill: #94a3b8;"
+        );
 
         StringProperty loadedConfigText = new SimpleStringProperty("");
 
@@ -304,23 +398,89 @@ public class App extends Application{
         secretKeyField.setPromptText("Secret Access Key");
         endpointField.setPromptText("http://192.168.1.10:8333");
 
-        driveName.setPrefColumnCount(10);
+        driveName.setPrefColumnCount(20);
 
-        HBox formButtons = new HBox(10, saveConfigButton, mountButton);
-        formButtons.setAlignment(Pos.CENTER_LEFT);
+        driveLetter.setMaxWidth(Double.MAX_VALUE);
+        driveName.setMaxWidth(Double.MAX_VALUE);
+        accessKeyField.setMaxWidth(Double.MAX_VALUE);
+        secretKeyField.setMaxWidth(Double.MAX_VALUE);
+        endpointField.setMaxWidth(Double.MAX_VALUE);
 
+        // Form styling and building
         HBox savedConfigControls = new HBox(10, savedConfigDropdown, deleteConfigButton);
-
         savedConfigControls.setAlignment(Pos.CENTER_LEFT);
-        mountGrid.addRow(0, new Label("Saved configuration:"), savedConfigControls);
-        mountGrid.addRow(1, dlLabel, driveLetter);
-        mountGrid.addRow(2, dnLabel, driveName);
-        mountGrid.addRow(3, akLabel, accessKeyField);
-        mountGrid.addRow(4, skLabel, secretKeyField);
-        mountGrid.addRow(5, epLabel, endpointField);
-        mountGrid.addRow(6, formButtons);
-        mountGrid.add(saveStatus, 0, 7, 2, 1);
+
+        HBox formButtons = new HBox(12, saveConfigButton, mountButton);
+        formButtons.setAlignment(Pos.CENTER_RIGHT);
+
+        Label configLabel = new Label("SAVED CONFIGURATION");
+        configLabel.setStyle(
+            "-fx-font-size: 11px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-text-fill: #64748b;" +
+            "-fx-letter-spacing: 0.5px;"
+        );
+
+        Label formTitle = new Label("Network Drive Settings");
+        formTitle.setStyle(
+            "-fx-font-size: 22px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-text-fill: #172554;"
+        );
+
+        Label formSubtitle = new Label("Configure your network storage connection.");
+        formSubtitle.setStyle(
+            "-fx-font-size: 13px;" +
+            "-fx-text-fill: #64748b;"
+        );
+
+        VBox header = new VBox(5, formTitle, formSubtitle);
+
+        VBox endpointContainer = new VBox(5, endpointField, endpointHint);
+
+        Separator separator = new Separator();
+        separator.setStyle(
+            "-fx-border-color: #e2e8f0;" +
+            "-fx-border-width: 0.7px;"
+        );
+
+        mountGrid.add(configLabel, 0, 0);
+        mountGrid.add(savedConfigControls, 1, 0);
+
+        mountGrid.add(header, 0, 1, 2, 1);
+        mountGrid.add(separator, 0, 2, 2, 1);
+
+        mountGrid.addRow(3, dlLabel, driveLetter);
+        mountGrid.addRow(4, dnLabel, driveName);
+        mountGrid.addRow(5, akLabel, accessKeyField);
+        mountGrid.addRow(6, skLabel, secretKeyField);
+        mountGrid.add(epLabel, 0, 7);
+        mountGrid.add(endpointContainer, 1, 7);
+
+        // This is needed to canter the epLabel back with its input field
+        epLabel.setTranslateY(-10);
+
+        mountGrid.add(formButtons, 0, 8, 2, 1);
+        mountGrid.add(saveStatus, 0, 9, 2, 1);
+
         saveStatus.setWrapText(true);
+        saveStatus.setStyle(
+            "-fx-font-size: 12px;" +
+            "-fx-text-fill: #475569;" +
+            "-fx-padding: 8px 0 0 0;"
+        );
+
+        ColumnConstraints labelColumn = new ColumnConstraints();
+        labelColumn.setMinWidth(155);
+        labelColumn.setPrefWidth(180);
+
+        ColumnConstraints inputColumn = new ColumnConstraints();
+        inputColumn.setHgrow(Priority.ALWAYS);
+        inputColumn.setFillWidth(true);
+
+        mountGrid.getColumnConstraints().addAll(
+                labelColumn, inputColumn
+        );
 
         // Keep the form stable while the Python backend prepares the mount.
         mountGrid.disableProperty().bind(mountInProgress);
@@ -740,7 +900,37 @@ public class App extends Application{
     // Method that enables functionality of the back button
     private void goBack(BorderPane root, Deque<Node> history){
         if(!history.isEmpty()){
-            root.setCenter(history.pop());
+            Node currentScreen = root.getCenter();
+            Node previousScreen = history.pop();
+
+            // Fade out current screen
+            FadeTransition fadeOut = new FadeTransition(
+                    Duration.millis(200), currentScreen
+            );
+
+            fadeOut.setFromValue(1.0);
+            fadeOut.setToValue(0.0);
+
+            fadeOut.setOnFinished(event -> {
+
+                // Replace screen after fade out
+                root.setCenter(previousScreen);
+
+                // Reset opacity
+                previousScreen.setOpacity(0.0);
+
+                // Fade in new screen
+                FadeTransition fadeIn = new FadeTransition(
+                        Duration.millis(300), previousScreen
+                );
+
+                fadeIn.setFromValue(0.0);
+                fadeIn.setToValue(1.0);
+
+                fadeIn.play();
+            });
+
+            fadeOut.play();
         }
     }
 
@@ -1047,6 +1237,14 @@ public class App extends Application{
                 "-fx-cursor: hand;"
             );
         });
+    }
+
+    private void styleLabel(Label label) {
+        label.setStyle(
+            "-fx-font-size: 13px;" +
+            "-fx-font-weight: bold;" +
+            "-fx-text-fill: #334155;"
+        );
     }
 
     public static void main(String[] args) {
