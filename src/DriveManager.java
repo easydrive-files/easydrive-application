@@ -171,14 +171,9 @@ public final class DriveManager {
             if (name == null || name.isBlank()) {
                 name = "Unnamed drive";
             }
-            else
-            {
-                // This checks to make sure the drive name actually contains a redundant (C:)
-                if (name.contains("("))
-                {  
-                    // This removes the redundant (C:) from the end of the drive names
-                    name = name.substring(0, name.length() - 4);
-                }
+            else {
+                // Remove a trailing drive letter such as " (C:)".
+                name = name.replaceFirst("\\s*\\([A-Za-z]:\\)$", "");
             }
 
             Label heading = new Label(path + " — " + name);
