@@ -2,6 +2,9 @@
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,19 +58,13 @@ public final class CoreBackend {
             throw new IOException("core.py not found: " + coreScript);
         }
 
-        for (String pending : pendingMounts) {
-            Process process = processes.get(pending);
-            if (process != null && process.isAlive()) {
-                throw new IOException("A previous backend mount request is still running for "
-                    + pending + ":. Check core-" + pending + ".log before retrying.");
-            }
-            pendingMounts.remove(pending);
-            if (process != null) {
-                processes.remove(pending, process);
-            }
+        if (pendingMounts.contains(letter)) {
+            throw new IOException("A backend mount request is still starting for "
+                + letter + ":. Check core-" + letter + ".log before retrying.");
         }
         if (driveIsReady.test(letter)) {
-            throw new IOException("Drive " + letter + ": is already in use.");
+            throw new IOException("Drive " + letter
+                + ": is already in use. Please pick a different drive letter.");
         }
         Process previous = processes.get(letter);
         if (previous != null && previous.isAlive()) {
@@ -77,7 +74,26 @@ public final class CoreBackend {
 
     public Path mount(Path config, Path letterConfig, String letter,
         Consumer<String> status) throws IOException {
-        checkCanStart(letter);
+        return mount(config, letterConfig, letter, status, () -> {});
+    }
+
+    // The timeout releases the foreground UI, not ownership of the mount.
+    // Keep this worker monitoring until Python fails or the drive appears.
+    public Path mount(Path config, Path letterConfig, String letter,
+        Consumer<String> status, Runnable takingLonger) throws IOException {
+        synchronized (this) {
+            checkCanStart(letter);
+            pendingMounts.add(letter);
+        }
+        try {
+            return startMount(config, letterConfig, letter, status, takingLonger);
+        } finally {
+            pendingMounts.remove(letter);
+        }
+    }
+
+    private Path startMount(Path config, Path letterConfig, String letter,
+        Consumer<String> status, Runnable takingLonger) throws IOException {
         Path configPath = config.toAbsolutePath().normalize();
         Path letterPath = letterConfig.toAbsolutePath().normalize();
         if (!Files.isRegularFile(configPath) || !Files.isRegularFile(letterPath)) {
@@ -121,41 +137,39 @@ public final class CoreBackend {
         }
         mountSessions.put(letter, session);
         processes.put(letter, process);
-        pendingMounts.add(letter);
         status.accept("Running core.py; waiting for " + letter + ":\\. Log: " + log.getFileName());
         long started = System.nanoTime();
+        boolean delayReported = false;
 
         while (true) {
             if (!process.isAlive() && process.exitValue() != 0) {
-                pendingMounts.remove(letter);
                 processes.remove(letter, process);
+                mountSessions.remove(letter, session);
                 throw new IOException("core.py exited with code " + process.exitValue()
-                    + ". See " + log);
+                    + ". " + mountFailureDetails(log) + "See " + log);
             }
-            if (driveIsReady.test(letter)) {
-                pendingMounts.remove(letter);
+            // Until Python launches rclone, an appearing drive may belong to
+            // another application. Let the backend's final letter check finish.
+            if (Files.isRegularFile(session.resolve("mount-control.json"))
+                    && driveIsReady.test(letter)) {
                 status.accept("Drive " + letter + ":\\ is available.");
                 return log;
             }
             if (!process.isAlive()) {
-                pendingMounts.remove(letter);
                 processes.remove(letter, process);
+                mountSessions.remove(letter, session);
 
                 throw new IOException(
                     "core.py exited before drive " + letter
                     + ": became available. See " + log
                 );
             }
-            if (System.nanoTime() - started >= mountTimeout.toNanos()) {
-                if (!process.isAlive()) {
-                    pendingMounts.remove(letter);
-                    processes.remove(letter, process);
-                }
-                throw new IOException("Drive " + letter + ": did not appear within "
-                    + mountTimeout.getSeconds() + " seconds. See " + log
-                    + (process.isAlive()
-                        ? ". Python is still running; it has not been forcefully stopped."
-                        : ". Python exited without making the selected drive available."));
+            if (!delayReported && System.nanoTime() - started >= mountTimeout.toNanos()) {
+                delayReported = true;
+                status.accept("Drive " + letter
+                    + ": is taking longer than expected; still waiting. "
+                    + "You can mount another drive letter. Log: " + log.getFileName());
+                takingLonger.run();
             }
             try {
                 Thread.sleep(200);
@@ -247,7 +261,7 @@ public final class CoreBackend {
             }
 
             status.accept(
-                "Waiting for drive " + letter + ": to disappear..."
+                "Unmount in progress."
             );
 
             long deadline =
@@ -288,5 +302,27 @@ public final class CoreBackend {
         if (letter == null || !letter.matches("[A-Z]")) {
             throw new IOException("Select a drive letter from A to Z.");
         }
+    }
+
+    private static String mountFailureDetails(Path log) {
+        // Read only the tail, since verbose rclone logs can grow large. The
+        // CLI's final error is suitable for display; retain raw diagnostics in the log.
+        try (SeekableByteChannel channel = Files.newByteChannel(log)) {
+            channel.position(Math.max(0, channel.size() - 4096));
+            ByteBuffer bytes = ByteBuffer.allocate(4096);
+            while (bytes.hasRemaining() && channel.read(bytes) > 0) {
+                // Fill the bounded tail buffer.
+            }
+            bytes.flip();
+            String tail = StandardCharsets.UTF_8.decode(bytes).toString();
+            int start = tail.lastIndexOf("Mount failed: ");
+            if (start >= 0) {
+                String message = tail.substring(start).lines().findFirst().orElse("");
+                return message.substring(0, Math.min(message.length(), 1000)) + " ";
+            }
+        } catch (IOException ignored) {
+            // Preserve the original exit status if the log cannot be read.
+        }
+        return "";
     }
 }

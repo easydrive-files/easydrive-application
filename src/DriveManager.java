@@ -18,6 +18,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import java.util.Objects;
 import java.util.Locale;
+import javafx.util.Duration;
+
+import javafx.animation.ScaleTransition;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 //==================================================
@@ -62,7 +65,7 @@ public final class DriveManager {
     public static class MountedDriveView extends BorderPane {
 
         private final VBox driveCards = new VBox(15);
-        private final Button refreshButton = new Button("Refresh");
+        Button refreshButton = new Button("Refresh");
         private final Label status = new Label();
         private final CoreBackend coreBackend;
         private final BooleanProperty unmountInProgress = new SimpleBooleanProperty(false);
@@ -79,6 +82,7 @@ public final class DriveManager {
                 "-fx-font-weight: bold;"
             );
 
+            styleButton(refreshButton);
             HBox header = new HBox(20, title, refreshButton);
             header.setAlignment(Pos.CENTER_LEFT);
 
@@ -167,6 +171,10 @@ public final class DriveManager {
             if (name == null || name.isBlank()) {
                 name = "Unnamed drive";
             }
+            else {
+                // Remove a trailing drive letter such as " (C:)".
+                name = name.replaceFirst("\\s*\\([A-Za-z]:\\)$", "");
+            }
 
             Label heading = new Label(path + " — " + name);
             heading.setStyle(
@@ -218,9 +226,16 @@ public final class DriveManager {
                  path.equalsIgnoreCase(systemDrive + File.separator));
 
             if (protectedDrive) {
-                card.getChildren().add(new Label("System drive"));
+                Label systemDriveLabel = new Label("System drive");
+                systemDriveLabel.setStyle(
+                    "-fx-font-size: 15px;" +
+                    "-fx-font-weight: bold;" +
+                    "-fx-text-fill: #334155;"
+                );
+                card.getChildren().add(systemDriveLabel);
             } else {
                 Button unmountButton = new Button("Unmount");
+                styleButton(unmountButton);
 
                 String letter = drive.root.toPath().toString()
                     .substring(0, 1)
@@ -289,6 +304,53 @@ public final class DriveManager {
             Thread worker = new Thread(task, "unmount-" + letter);
             worker.setDaemon(true);
             worker.start();
+        }
+
+        private void styleButton(Button button) {
+            button.setStyle(
+                "-fx-background-color: #008db8dc;" +
+                "-fx-text-fill: white;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 10px;" +
+                "-fx-cursor: hand;"
+            );
+
+            button.setOnMouseEntered(e -> {
+                ScaleTransition hover = new ScaleTransition(
+                    Duration.millis(150), button
+                );
+                hover.setToX(1.05);
+                hover.setToY(1.05);
+                hover.play();
+
+                button.setStyle(
+                    "-fx-background-color: #016381dc;" +
+                    "-fx-text-fill: white;" +
+                    "-fx-font-size: 16px;" +
+                    "-fx-font-weight: bold;" +
+                    "-fx-background-radius: 10px;" +
+                    "-fx-cursor: hand;"
+                );
+            });
+
+            button.setOnMouseExited(e -> {
+                ScaleTransition reset = new ScaleTransition(
+                    Duration.millis(150), button
+                );
+                reset.setToX(1.0);
+                reset.setToY(1.0);
+                reset.play();
+
+                button.setStyle(
+                    "-fx-background-color: #008db8dc;" +
+                    "-fx-text-fill: white;" +
+                    "-fx-font-size: 16px;" +
+                    "-fx-font-weight: bold;" +
+                    "-fx-background-radius: 10px;" +
+                    "-fx-cursor: hand;"
+                );
+            });
         }
 
         //converts bytes to GB
